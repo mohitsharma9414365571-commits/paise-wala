@@ -67,7 +67,9 @@ void showInfo(BuildContext context, [String message = 'This feature will be conn
 }
 
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  const MainShell({super.key, this.isAdmin = false});
+
+  final bool isAdmin;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -78,16 +80,12 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = Supabase.instance.client.auth.currentUser
-            ?.appMetadata['role'] ==
-        'admin';
-
     final pages = <Widget>[
       const HomePage(),
       const EarnPage(),
       const WalletPage(),
       const ProfilePage(),
-      if (isAdmin) const AdminPage(),
+      if (widget.isAdmin) const AdminPage(),
     ];
 
     final destinations = <NavigationDestination>[
@@ -111,7 +109,7 @@ class _MainShellState extends State<MainShell> {
         selectedIcon: Icon(Icons.person),
         label: 'Profile',
       ),
-      if (isAdmin)
+      if (widget.isAdmin)
         const NavigationDestination(
           icon: Icon(Icons.admin_panel_settings_outlined),
           selectedIcon: Icon(Icons.admin_panel_settings),
@@ -707,7 +705,11 @@ class _AuthGateState extends State<AuthGate> {
   @override
   Widget build(BuildContext context) {
     if (session == null) return const GoogleLoginPage();
-    return const MainShell();
+    return MainShell(
+      isAdmin: Supabase.instance.client.auth.currentUser
+              ?.appMetadata['role'] ==
+          'admin',
+    );
   }
 }
 

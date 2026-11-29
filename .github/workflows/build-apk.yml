@@ -35,6 +35,21 @@ jobs:
             flutter create --platforms=android --org com.paisewala --project-name paise_wala .
           fi
 
+      - name: Configure stable Android debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.PAISE_WALA_DEBUG_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$HOME/.android"
+          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "::error::Missing PAISE_WALA_DEBUG_KEYSTORE_BASE64 secret"
+            exit 1
+          fi
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" \
+            -alias androiddebugkey -storepass android
+
       - name: Set Android app display name
         run: |
           sed -i 's/android:label="[^"]*"/android:label="Paise Wala"/' android/app/src/main/AndroidManifest.xml

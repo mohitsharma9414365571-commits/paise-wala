@@ -334,8 +334,8 @@ class AdminPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return const DefaultTabController(
       length: 4,
-      child: const SafeArea(
-        child: const Column(
+      child: SafeArea(
+        child: Column(
           children: [
             TabBar(
               isScrollable: true,
@@ -348,7 +348,7 @@ class AdminPage extends StatelessWidget {
             ),
             Expanded(
               child: TabBarView(
-                children: const [
+                children: [
                   AdminWithdrawalsTab(),
                   AdminSubmissionsTab(),
                   AdminCatalogTab(),

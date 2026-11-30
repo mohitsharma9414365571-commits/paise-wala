@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'supabase_config.dart';
 import 'admin_page.dart';
+import 'services/paise_wala_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
@@ -426,57 +427,194 @@ class _Activity {
   final IconData icon;
 }
 
-class WalletPage extends StatelessWidget {
+class WalletPage extends StatefulWidget {
   const WalletPage({super.key});
+
+  @override
+  State<WalletPage> createState() => _WalletPageState();
+}
+
+class _WalletPageState extends State<WalletPage> {
+  final service = PaiseWalaService.instance;
+
+  int balance = 0;
+  List<Map<String, dynamic>> transactions = [];
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    loadWallet();
+  }
+
+  Future<void> loadWallet() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+
+    try {
+      final wallet = await service.getWallet();
+      final history = await service.getTransactions();
+
+      if (!mounted) return;
+
+      setState(() {
+        balance = (wallet?['points_balance'] as num?)?.toInt() ?? 0;
+        transactions = history;
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        error = e.toString();
+        loading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(17, 18, 17, 22),
-        children: [
-          const PageHeading('Wallet', 'Your demo rewards overview'),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(21),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF1599F5), pwDeepBlue]),
-              borderRadius: BorderRadius.circular(22),
+      child: RefreshIndicator(
+        onRefresh: loadWallet,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(17, 18, 17, 22),
+          children: [
+            const PageHeading(
+              'Wallet',
+              'Your rewards wallet',
             ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Available Demo Balance', style: TextStyle(color: Colors.white70)),
-                SizedBox(height: 6),
-                Text('₹125.50', style: TextStyle(color: Colors.white, fontSize: 31, fontWeight: FontWeight.w900)),
-                Text('Sample balance • Not redeemable', style: TextStyle(color: Colors.white70, fontSize: 11)),
-              ],
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(21),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF1599F5), pwDeepBlue],
+                ),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Available Points',
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    loading ? 'Loading...' : '$balance coins',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 31,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const Text(
+                    'Balance stored securely in Supabase',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          const Card(
-            child: ListTile(
-              leading: Icon(Icons.monetization_on, color: pwBlue),
-              title: Text('Coins balance'),
-              subtitle: Text('2,510 sample coins'),
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(
+                  Icons.monetization_on,
+                  color: pwBlue,
+                ),
+                title: const Text('Coins balance'),
+                subtitle: Text('$balance points'),
+                trailing: IconButton(
+                  icon: const Icon(Icons.refresh),
+                  onPressed: loadWallet,
+                ),
+              ),
             ),
-          ),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.redeem, color: pwBlue),
-              title: const Text('Redemption preview'),
-              subtitle: const Text('No real payout available'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const RedeemPage())),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.redeem, color: pwBlue),
+                title: const Text('Redeem rewards'),
+                subtitle: const Text('View redemption options'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RedeemPage(),
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
-          const Text('Recent transactions', style: TextStyle(color: pwNavy, fontWeight: FontWeight.w900, fontSize: 17)),
-          const SizedBox(height: 8),
-          const _TransactionRow(icon: Icons.add_circle_outline, title: 'Sample task reward', subtitle: 'Today • Demo entry', amount: '+ 10 coins', positive: true),
-          const _TransactionRow(icon: Icons.card_giftcard, title: 'Daily bonus preview', subtitle: 'Today • Demo entry', amount: '+ 5 coins', positive: true),
-          const _TransactionRow(icon: Icons.info_outline, title: 'Redemption preview', subtitle: 'No payout created', amount: '—', positive: false),
-        ],
+            const SizedBox(height: 20),
+            const Text(
+              'Recent transactions',
+              style: TextStyle(
+                color: pwNavy,
+                fontWeight: FontWeight.w900,
+                fontSize: 17,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (loading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(25),
+                  child: CircularProgressIndicator(),
+                ),
+              )
+            else if (error != null)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    children: [
+                      Text('Unable to load wallet: $error'),
+                      TextButton(
+                        onPressed: loadWallet,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else if (transactions.isEmpty)
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(22),
+                  child: Center(
+                    child: Text('No transactions yet.'),
+                  ),
+                ),
+              )
+            else
+              ...transactions.map((tx) {
+                final type =
+                    tx['transaction_type']?.toString() ?? 'reward';
+                final points =
+                    (tx['points'] as num?)?.toInt() ?? 0;
+
+                final positive = type == 'reward' ||
+                    type == 'withdrawal_refund';
+
+                return _TransactionRow(
+                  icon: positive
+                      ? Icons.add_circle_outline
+                      : Icons.remove_circle_outline,
+                  title: type.replaceAll('_', ' '),
+                  subtitle: tx['description']?.toString() ?? '',
+                  amount: '${positive ? '+' : '-'} $points coins',
+                  positive: positive,
+                );
+              }),
+          ],
+        ),
       ),
     );
   }
@@ -620,8 +758,16 @@ class _RedeemPageState extends State<RedeemPage> {
   }
 }
 
-class ProfilePage extends StatelessWidget {
+class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  final service = PaiseWalaService.instance;
+  late Future<Map<String, dynamic>?> profileFuture;
 
   static const rows = <(String, IconData)>[
     ('Reward history', Icons.history),
@@ -633,41 +779,115 @@ class ProfilePage extends StatelessWidget {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    profileFuture = service.getProfile();
+  }
+
+  Future<void> refreshProfile() async {
+    setState(() {
+      profileFuture = service.getProfile();
+    });
+    await profileFuture;
+  }
+
+  Future<void> logout() async {
+    try {
+      await service.signOut();
+    } catch (e) {
+      if (mounted) {
+        showInfo(context, 'Sign out failed: $e');
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final user = service.currentUser;
+    final metadata = user?.userMetadata ?? {};
+
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(17, 18, 17, 22),
         children: [
-          const PageHeading('Profile', 'Manage your Paise Wala preview'),
+          const PageHeading('Profile', 'Manage your Paise Wala account'),
           const SizedBox(height: 18),
-          const Card(
-            child: ListTile(
-              contentPadding: EdgeInsets.all(13),
-              leading: CircleAvatar(backgroundColor: pwPaleBlue, child: Icon(Icons.person, color: pwBlue, size: 30)),
-              title: Text('Demo User', style: TextStyle(color: pwNavy, fontWeight: FontWeight.w900)),
-              subtitle: Text('demo@paisewala.app'),
-              trailing: Icon(Icons.edit_outlined, color: pwBlue),
-            ),
+          FutureBuilder<Map<String, dynamic>?>(
+            future: profileFuture,
+            builder: (context, snapshot) {
+              final profile = snapshot.data ?? {};
+              final name = (profile['display_name'] ??
+                      metadata['name'] ??
+                      metadata['full_name'] ??
+                      'User')
+                  .toString();
+              final email = (profile['email'] ?? user?.email ?? '')
+                  .toString();
+              final avatar = (profile['avatar_url'] ??
+                      metadata['avatar_url'] ??
+                      metadata['picture'] ??
+                      '')
+                  .toString();
+
+              return Card(
+                child: ListTile(
+                  contentPadding: const EdgeInsets.all(13),
+                  leading: CircleAvatar(
+                    radius: 27,
+                    backgroundColor: pwPaleBlue,
+                    backgroundImage:
+                        avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                    child: avatar.isEmpty
+                        ? const Icon(Icons.person, color: pwBlue, size: 30)
+                        : null,
+                  ),
+                  title: Text(
+                    name,
+                    style: const TextStyle(
+                      color: pwNavy,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  subtitle: Text(email),
+                  trailing: IconButton(
+                    onPressed: refreshProfile,
+                    icon: const Icon(Icons.refresh, color: pwBlue),
+                  ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 12),
           ...rows.map((row) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Card(
-              child: ListTile(
-                leading: Icon(row.$2, color: pwBlue),
-                title: Text(row.$1),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  if (row.$1 == 'Refer & Earn') {
-                    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ReferralPage()));
-                  } else {
-                    showInfo(context, '${row.$1} will be connected later.');
-                  }
-                },
-              ),
-            ),
-          )),
-          OutlinedButton.icon(onPressed: () => showInfo(context, 'Demo profile: no account signed in.'), icon: const Icon(Icons.logout), label: const Text('Sign out (demo)')),
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Card(
+                  child: ListTile(
+                    leading: Icon(row.$2, color: pwBlue),
+                    title: Text(row.$1),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      if (row.$1 == 'Refer & Earn') {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const ReferralPage(),
+                          ),
+                        );
+                      } else {
+                        showInfo(
+                          context,
+                          '${row.$1} will be connected in the next step.',
+                        );
+                      }
+                    },
+                  ),
+                ),
+              )),
+          OutlinedButton.icon(
+            onPressed: logout,
+            icon: const Icon(Icons.logout),
+            label: const Text('Sign out'),
+          ),
         ],
       ),
     );

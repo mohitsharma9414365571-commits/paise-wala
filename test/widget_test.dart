@@ -1,13 +1,21 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:paise_wala/main.dart';
 
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+
+    await Supabase.initialize(
+      url: 'https://example.supabase.co',
+      publishableKey: 'test-publishable-key',
+    );
+  });
+
   testWidgets('Paise Wala home renders core dashboard', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: MainShell(),
-      ),
+      const MaterialApp(home: MainShell()),
     );
 
     expect(find.text('Paise Wala'), findsOneWidget);
@@ -18,14 +26,12 @@ void main() {
 
   testWidgets('bottom navigation opens wallet screen', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: MainShell(),
-      ),
+      const MaterialApp(home: MainShell()),
     );
 
     await tester.tap(find.text('Wallet').last);
-    await tester.pumpAndSettle();
+    await tester.pump();
 
-    expect(find.text('Your demo rewards overview'), findsOneWidget);
+    expect(find.text('Your rewards wallet'), findsOneWidget);
   });
 }

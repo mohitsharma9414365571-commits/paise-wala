@@ -173,149 +173,279 @@ class BrandMark extends StatelessWidget {
   }
 }
 
-class DemoBalanceCard extends StatelessWidget {
-  const DemoBalanceCard({super.key, required this.onRedeem});
-  final VoidCallback onRedeem;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF1599F5), pwDeepBlue]),
-        borderRadius: BorderRadius.circular(23),
-        boxShadow: [BoxShadow(color: pwBlue.withValues(alpha: .18), blurRadius: 18, offset: const Offset(0, 8))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Total Demo Balance', style: TextStyle(color: Colors.white70)),
-          const SizedBox(height: 5),
-          Row(
-            children: [
-              const Expanded(child: Text('₹125.50', style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900))),
-              FilledButton.tonal(
-                onPressed: onRedeem,
-                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: pwBlue),
-                child: const Text('Redeem'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const Row(
-            children: [
-              Expanded(child: _BalanceMetric(icon: Icons.monetization_on, label: 'Coins', value: '2,510')),
-              SizedBox(width: 9),
-              Expanded(child: _BalanceMetric(icon: Icons.trending_up, label: 'Today earned', value: '₹20.00')),
-            ],
-          ),
-          const SizedBox(height: 9),
-          const Text('Sample values • Preview mode only', style: TextStyle(color: Colors.white70, fontSize: 10)),
-        ],
-      ),
-    );
-  }
-}
-
-class _BalanceMetric extends StatelessWidget {
-  const _BalanceMetric({required this.icon, required this.label, required this.value});
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-      child: Row(
-        children: [
-          Icon(icon, color: pwBlue),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: const TextStyle(color: pwMuted, fontSize: 10)),
-                Text(value, style: const TextStyle(color: pwNavy, fontWeight: FontWeight.w900)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final service = PaiseWalaService.instance;
+  late Future<Map<String, dynamic>?> walletFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    walletFuture = service.getWallet();
+  }
+
   void _open(BuildContext context, Widget page) {
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => page),
+    );
+  }
+
+  void refreshWallet() {
+    setState(() {
+      walletFuture = service.getWallet();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = service.currentUser;
+    final metadata = user?.userMetadata ?? {};
+    final name = (metadata['name'] ??
+            metadata['full_name'] ??
+            'there')
+        .toString()
+        .split(' ')
+        .first;
+
     return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(17, 10, 17, 24),
-        children: [
-          Row(
-            children: [
-              const BrandMark(),
-              const SizedBox(width: 10),
-              const Text('Paise Wala', style: TextStyle(color: pwNavy, fontWeight: FontWeight.w900, fontSize: 21)),
-              const Spacer(),
-              IconButton(onPressed: () => showInfo(context, 'No new notifications.'), icon: const Icon(Icons.notifications_none, color: pwNavy)),
-            ],
-          ),
-          const SizedBox(height: 15),
-          const Text('Hi, welcome! 👋', style: TextStyle(color: pwNavy, fontSize: 22, fontWeight: FontWeight.w900)),
-          const Text('Explore activities and rewards at your own pace.', style: TextStyle(color: pwMuted)),
-          const SizedBox(height: 17),
-          DemoBalanceCard(onRedeem: () => _open(context, const RedeemPage())),
-          const SizedBox(height: 20),
-          const Text('Quick actions', style: TextStyle(color: pwNavy, fontWeight: FontWeight.w900, fontSize: 17)),
-          const SizedBox(height: 10),
-          GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 3,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.02,
-            children: [
-              _QuickTile(icon: Icons.calendar_month, label: 'Daily Bonus', onTap: () => showInfo(context)),
-              _QuickTile(icon: Icons.task_alt, label: 'Tasks', onTap: () => _open(context, const EarnPage())),
-              _QuickTile(icon: Icons.local_offer, label: 'Offers', onTap: () => _open(context, const EarnPage())),
-              _QuickTile(icon: Icons.sports_esports, label: 'Games', onTap: () => _open(context, const EarnPage())),
-              _QuickTile(icon: Icons.poll, label: 'Surveys', onTap: () => _open(context, const EarnPage())),
-              _QuickTile(icon: Icons.people_alt, label: 'Refer & Earn', onTap: () => _open(context, const ReferralPage())),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(17),
-            decoration: BoxDecoration(color: pwPaleBlue, borderRadius: BorderRadius.circular(20)),
-            child: const Row(
+      child: RefreshIndicator(
+        onRefresh: () async => refreshWallet(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(17, 10, 17, 24),
+          children: [
+            Row(
               children: [
-                Expanded(
+                const BrandMark(),
+                const SizedBox(width: 10),
+                const Text(
+                  'Paise Wala',
+                  style: TextStyle(
+                    color: pwNavy,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 21,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  onPressed: () => showInfo(
+                    context,
+                    'No new notifications.',
+                  ),
+                  icon: const Icon(
+                    Icons.notifications_none,
+                    color: pwNavy,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 15),
+            Text(
+              'Hi, $name! 👋',
+              style: const TextStyle(
+                color: pwNavy,
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const Text(
+              'Explore activities and rewards at your own pace.',
+              style: TextStyle(color: pwMuted),
+            ),
+            const SizedBox(height: 17),
+
+            FutureBuilder<Map<String, dynamic>?>(
+              future: walletFuture,
+              builder: (context, snapshot) {
+                final points =
+                    (snapshot.data?['points_balance'] as num?)
+                            ?.toInt() ??
+                        0;
+
+                return Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF1599F5), pwDeepBlue],
+                    ),
+                    borderRadius: BorderRadius.circular(23),
+                    boxShadow: [
+                      BoxShadow(
+                        color: pwBlue.withValues(alpha: .18),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Discover rewards', style: TextStyle(color: pwNavy, fontWeight: FontWeight.w900, fontSize: 16)),
-                      SizedBox(height: 4),
-                      Text('Browse sample activities in the Earn section.', style: TextStyle(color: pwMuted, fontSize: 12)),
+                      const Text(
+                        'Available Points',
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        snapshot.connectionState ==
+                                ConnectionState.waiting
+                            ? 'Loading...'
+                            : snapshot.hasError
+                                ? 'Unable to load'
+                                : '$points coins',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      const Text(
+                        'Your rewards wallet balance',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11,
+                        ),
+                      ),
+                      const SizedBox(height: 15),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              snapshot.hasError
+                                  ? 'Please refresh to retry'
+                                  : 'Points available for redemption',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                          if (snapshot.hasError)
+                            IconButton(
+                              onPressed: refreshWallet,
+                              icon: const Icon(
+                                Icons.refresh,
+                                color: Colors.white,
+                              ),
+                            ),
+                          FilledButton.tonal(
+                            onPressed: () => _open(
+                              context,
+                              const RedeemPage(),
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: pwBlue,
+                            ),
+                            child: const Text('Redeem'),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
+                );
+              },
+            ),
+
+            const SizedBox(height: 20),
+            const Text(
+              'Quick actions',
+              style: TextStyle(
+                color: pwNavy,
+                fontWeight: FontWeight.w900,
+                fontSize: 17,
+              ),
+            ),
+            const SizedBox(height: 10),
+            GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: 3,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 1.02,
+              children: [
+                _QuickTile(
+                  icon: Icons.calendar_month,
+                  label: 'Daily Bonus',
+                  onTap: () => showInfo(context),
                 ),
-                Icon(Icons.card_giftcard, color: pwBlue, size: 42),
+                _QuickTile(
+                  icon: Icons.task_alt,
+                  label: 'Tasks',
+                  onTap: () => _open(context, const EarnPage()),
+                ),
+                _QuickTile(
+                  icon: Icons.local_offer,
+                  label: 'Offers',
+                  onTap: () => _open(context, const EarnPage()),
+                ),
+                _QuickTile(
+                  icon: Icons.sports_esports,
+                  label: 'Games',
+                  onTap: () => _open(context, const EarnPage()),
+                ),
+                _QuickTile(
+                  icon: Icons.poll,
+                  label: 'Surveys',
+                  onTap: () => _open(context, const EarnPage()),
+                ),
+                _QuickTile(
+                  icon: Icons.people_alt,
+                  label: 'Refer & Earn',
+                  onTap: () => _open(context, const ReferralPage()),
+                ),
               ],
             ),
-          ),
-          const SizedBox(height: 14),
-          const Text('All balances and rewards shown are sample data, not real money.', style: TextStyle(color: pwMuted, fontSize: 11)),
-        ],
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(17),
+              decoration: BoxDecoration(
+                color: pwPaleBlue,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Discover rewards',
+                          style: TextStyle(
+                            color: pwNavy,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Explore activities and available rewards in the Earn section.',
+                          style: TextStyle(
+                            color: pwMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.card_giftcard,
+                    color: pwBlue,
+                    size: 42,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

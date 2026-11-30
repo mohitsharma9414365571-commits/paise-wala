@@ -332,11 +332,11 @@ class AdminPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
+    return const DefaultTabController(
       length: 4,
-      child: SafeArea(
-        child: Column(
-          children: const [
+      child: const SafeArea(
+        child: const Column(
+          children: [
             TabBar(
               isScrollable: true,
               tabs: [
@@ -348,11 +348,11 @@ class AdminPage extends StatelessWidget {
             ),
             Expanded(
               child: TabBarView(
-                children: [
+                children: const [
                   AdminWithdrawalsTab(),
-                  const AdminSubmissionsTab(),
-                  const AdminCatalogTab(),
-                  const AdminHistoryTab(),
+                  AdminSubmissionsTab(),
+                  AdminCatalogTab(),
+                  AdminHistoryTab(),
                 ],
               ),
             ),

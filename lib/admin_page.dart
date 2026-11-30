@@ -350,9 +350,9 @@ class AdminPage extends StatelessWidget {
               child: TabBarView(
                 children: [
                   AdminWithdrawalsTab(),
-                  AdminSubmissionsTab(),
-                  AdminCatalogTab(),
-                  AdminHistoryTab(),
+                  const AdminSubmissionsTab(),
+                  const AdminCatalogTab(),
+                  const AdminHistoryTab(),
                 ],
               ),
             ),

@@ -206,7 +206,7 @@ class _GamesPageState extends State<GamesPage> {
     final unlocked = g['is_unlocked'] == true;
     final busy = busyGameId == g['id'].toString();
     final iconUrl = g['icon_url']?.toString();
-    final fallback = const CircleAvatar(
+    const fallback = CircleAvatar(
         backgroundColor: pwPaleBlue,
         child: Icon(Icons.sports_esports, color: pwBlue));
     return Card(

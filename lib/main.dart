@@ -5,11 +5,18 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'supabase_config.dart';
 import 'admin_page.dart';
 import 'services/paise_wala_service.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
+import 'pages/activity_list_page.dart';
+import 'pages/daily_bonus_page.dart';
+import 'pages/games_page.dart';
+import 'pages/wallet_widgets.dart';
+import 'pages/watch_ad_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SupabaseConfig.initialize();
+  unawaited(MobileAds.instance.initialize());
   runApp(const PaiseWalaApp());
 }
 
@@ -83,7 +90,6 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final pages = <Widget>[
       const HomePage(),
-      const EarnPage(),
       const WalletPage(),
       const ProfilePage(),
       if (widget.isAdmin) const AdminPage(),
@@ -94,11 +100,6 @@ class _MainShellState extends State<MainShell> {
         icon: Icon(Icons.home_outlined),
         selectedIcon: Icon(Icons.home),
         label: 'Home',
-      ),
-      const NavigationDestination(
-        icon: Icon(Icons.card_giftcard_outlined),
-        selectedIcon: Icon(Icons.card_giftcard),
-        label: 'Earn',
       ),
       const NavigationDestination(
         icon: Icon(Icons.account_balance_wallet_outlined),
@@ -268,6 +269,10 @@ class _HomePageState extends State<HomePage> {
                     (snapshot.data?['points_balance'] as num?)
                             ?.toInt() ??
                         0;
+                final unlockCoins =
+                    (snapshot.data?['unlock_balance'] as num?)
+                            ?.toInt() ??
+                        0;
 
                 return Container(
                   padding: const EdgeInsets.all(18),
@@ -288,7 +293,7 @@ class _HomePageState extends State<HomePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Available Points',
+                        'Game Coins (withdrawable)',
                         style: TextStyle(color: Colors.white70),
                       ),
                       const SizedBox(height: 7),
@@ -306,9 +311,9 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                       const SizedBox(height: 5),
-                      const Text(
-                        'Your rewards wallet balance',
-                        style: TextStyle(
+                      Text(
+                        '100 coins = ₹1  •  Unlock Coins: $unlockCoins',
+                        style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 11,
                         ),
@@ -320,7 +325,7 @@ class _HomePageState extends State<HomePage> {
                             child: Text(
                               snapshot.hasError
                                   ? 'Please refresh to retry'
-                                  : 'Points available for redemption',
+                                  : 'Withdraw your Game Coins via UPI',
                               style: const TextStyle(
                                 color: Colors.white70,
                                 fontSize: 11,
@@ -344,7 +349,7 @@ class _HomePageState extends State<HomePage> {
                               backgroundColor: Colors.white,
                               foregroundColor: pwBlue,
                             ),
-                            child: const Text('Redeem'),
+                            child: const Text('Withdraw'),
                           ),
                         ],
                       ),
@@ -375,27 +380,33 @@ class _HomePageState extends State<HomePage> {
                 _QuickTile(
                   icon: Icons.calendar_month,
                   label: 'Daily Bonus',
-                  onTap: () => showInfo(context),
+                  onTap: () => _open(context, const DailyBonusPage()),
                 ),
                 _QuickTile(
                   icon: Icons.task_alt,
                   label: 'Tasks',
-                  onTap: () => _open(context, const EarnPage()),
+                  onTap: () => _open(
+                    context,
+                    const ActivityListPage(category: 'task', title: 'Tasks'),
+                  ),
                 ),
                 _QuickTile(
-                  icon: Icons.local_offer,
-                  label: 'Offers',
-                  onTap: () => _open(context, const EarnPage()),
+                  icon: Icons.ondemand_video,
+                  label: 'Watch Ad',
+                  onTap: () => _open(context, const WatchAdPage()),
                 ),
                 _QuickTile(
                   icon: Icons.sports_esports,
                   label: 'Games',
-                  onTap: () => _open(context, const EarnPage()),
+                  onTap: () => _open(context, const GamesPage()),
                 ),
                 _QuickTile(
                   icon: Icons.poll,
                   label: 'Surveys',
-                  onTap: () => _open(context, const EarnPage()),
+                  onTap: () => _open(
+                    context,
+                    const ActivityListPage(category: 'survey', title: 'Surveys'),
+                  ),
                 ),
                 _QuickTile(
                   icon: Icons.people_alt,
@@ -418,7 +429,7 @@ class _HomePageState extends State<HomePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Discover rewards',
+                          'Daily rewards & games',
                           style: TextStyle(
                             color: pwNavy,
                             fontWeight: FontWeight.w900,
@@ -427,7 +438,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                         SizedBox(height: 4),
                         Text(
-                          'Explore activities and available rewards in the Earn section.',
+                          'Claim your daily bonus and watch ads to unlock new games.',
                           style: TextStyle(
                             color: pwMuted,
                             fontSize: 12,
@@ -484,79 +495,6 @@ class _QuickTile extends StatelessWidget {
   }
 }
 
-class EarnPage extends StatefulWidget {
-  const EarnPage({super.key});
-
-  @override
-  State<EarnPage> createState() => _EarnPageState();
-}
-
-class _EarnPageState extends State<EarnPage> {
-  String selectedFilter = 'All';
-
-  static const filters = ['All', 'Tasks', 'Offers', 'Games', 'Surveys'];
-  static const activities = <_Activity>[
-    _Activity('Explore a learning app', 'Sample task • Preview only', '25 coins', 'Tasks', Icons.phone_android),
-    _Activity('Try a casual game', 'Sample activity • Preview only', '50 coins', 'Games', Icons.sports_esports),
-    _Activity('Complete a sample survey', 'Sample survey • Preview only', '100 coins', 'Surveys', Icons.assignment_outlined),
-    _Activity('Discover a partner offer', 'Sample offer • Preview only', '20 coins', 'Offers', Icons.local_offer_outlined),
-    _Activity('Watch a sample video', 'Sample activity • Preview only', '10 coins', 'Tasks', Icons.play_circle_outline),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final visible = activities.where((item) => selectedFilter == 'All' || item.category == selectedFilter).toList();
-
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(17, 18, 17, 22),
-        children: [
-          const PageHeading('Earn Rewards', 'Explore activities and sample reward cards'),
-          const SizedBox(height: 15),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: filters.map((filter) => Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(filter),
-                  selected: selectedFilter == filter,
-                  selectedColor: pwPaleBlue,
-                  onSelected: (_) => setState(() => selectedFilter = filter),
-                ),
-              )).toList(),
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...visible.map((item) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Card(
-              color: Colors.white,
-              child: ListTile(
-                leading: CircleAvatar(backgroundColor: pwPaleBlue, child: Icon(item.icon, color: pwBlue)),
-                title: Text(item.title, style: const TextStyle(color: pwNavy, fontWeight: FontWeight.w800, fontSize: 13)),
-                subtitle: Text('${item.subtitle}\n${item.reward}', style: const TextStyle(color: pwGreen, fontSize: 11, height: 1.5)),
-                isThreeLine: true,
-                trailing: FilledButton(onPressed: () => showInfo(context, 'Preview only. No task was started or reward credited.'), child: const Text('View')),
-              ),
-            ),
-          )),
-          const Text('Partner offers, surveys and reward verification are not connected.', style: TextStyle(color: pwMuted, fontSize: 11)),
-        ],
-      ),
-    );
-  }
-}
-
-class _Activity {
-  const _Activity(this.title, this.subtitle, this.reward, this.category, this.icon);
-  final String title;
-  final String subtitle;
-  final String reward;
-  final String category;
-  final IconData icon;
-}
-
 class WalletPage extends StatefulWidget {
   const WalletPage({super.key});
 
@@ -567,8 +505,11 @@ class WalletPage extends StatefulWidget {
 class _WalletPageState extends State<WalletPage> {
   final service = PaiseWalaService.instance;
 
-  int balance = 0;
+  int gameCoins = 0;
+  int unlockCoins = 0;
   List<Map<String, dynamic>> transactions = [];
+  List<Map<String, dynamic>> unlockTransactions = [];
+  List<Map<String, dynamic>> withdrawals = [];
   bool loading = true;
   String? error;
 
@@ -587,26 +528,57 @@ class _WalletPageState extends State<WalletPage> {
     try {
       final wallet = await service.getWallet();
       final history = await service.getTransactions();
+      final unlockHistory = await service.getUnlockTransactions();
+      final myWithdrawals = await service.getMyWithdrawals();
 
       if (!mounted) return;
 
       setState(() {
-        balance = (wallet?['points_balance'] as num?)?.toInt() ?? 0;
+        gameCoins = (wallet?['points_balance'] as num?)?.toInt() ?? 0;
+        unlockCoins = (wallet?['unlock_balance'] as num?)?.toInt() ?? 0;
         transactions = history;
+        unlockTransactions = unlockHistory;
+        withdrawals = myWithdrawals;
         loading = false;
       });
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        error = e.toString();
+        error = friendlyError(e);
         loading = false;
       });
     }
   }
 
+  Widget _heading(String text) => Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 8),
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: pwNavy,
+            fontWeight: FontWeight.w900,
+            fontSize: 17,
+          ),
+        ),
+      );
+
+  Widget _empty(String text) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Center(child: Text(text)),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    final earned = unlockTransactions
+        .where((t) => t['tx_type'] != 'game_unlock')
+        .toList();
+    final spent = unlockTransactions
+        .where((t) => t['tx_type'] == 'game_unlock')
+        .toList();
+
     return SafeArea(
       child: RefreshIndicator(
         onRefresh: loadWallet,
@@ -619,79 +591,29 @@ class _WalletPageState extends State<WalletPage> {
               'Your rewards wallet',
             ),
             const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.all(21),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF1599F5), pwDeepBlue],
-                ),
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Available Points',
-                    style: TextStyle(color: Colors.white70),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    loading ? 'Loading...' : '$balance coins',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 31,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const Text(
-                    'Balance stored securely in Supabase',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
+            WalletBalanceCards(
+              gameCoins: gameCoins,
+              unlockCoins: unlockCoins,
+              loading: loading,
             ),
             const SizedBox(height: 12),
             Card(
               child: ListTile(
-                leading: const Icon(
-                  Icons.monetization_on,
-                  color: pwBlue,
-                ),
-                title: const Text('Coins balance'),
-                subtitle: Text('$balance points'),
-                trailing: IconButton(
-                  icon: const Icon(Icons.refresh),
-                  onPressed: loadWallet,
-                ),
-              ),
-            ),
-            Card(
-              child: ListTile(
                 leading: const Icon(Icons.redeem, color: pwBlue),
-                title: const Text('Redeem rewards'),
-                subtitle: const Text('View redemption options'),
+                title: const Text('Withdraw Game Coins'),
+                subtitle: const Text('UPI withdrawal • admin approval'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const RedeemPage(),
-                  ),
-                ),
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const RedeemPage(),
+                    ),
+                  );
+                  if (mounted) loadWallet();
+                },
               ),
             ),
-            const SizedBox(height: 20),
-            const Text(
-              'Recent transactions',
-              style: TextStyle(
-                color: pwNavy,
-                fontWeight: FontWeight.w900,
-                fontSize: 17,
-              ),
-            ),
-            const SizedBox(height: 8),
             if (loading)
               const Center(
                 child: Padding(
@@ -714,35 +636,75 @@ class _WalletPageState extends State<WalletPage> {
                   ),
                 ),
               )
-            else if (transactions.isEmpty)
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(22),
-                  child: Center(
-                    child: Text('No transactions yet.'),
-                  ),
-                ),
-              )
-            else
-              ...transactions.map((tx) {
-                final type =
-                    tx['transaction_type']?.toString() ?? 'reward';
-                final points =
-                    (tx['points'] as num?)?.toInt() ?? 0;
-
-                final positive = type == 'reward' ||
-                    type == 'withdrawal_refund';
-
-                return _TransactionRow(
-                  icon: positive
-                      ? Icons.add_circle_outline
-                      : Icons.remove_circle_outline,
-                  title: type.replaceAll('_', ' '),
-                  subtitle: tx['description']?.toString() ?? '',
-                  amount: '${positive ? '+' : '-'} $points coins',
-                  positive: positive,
-                );
-              }),
+            else ...[
+              _heading('Withdrawal history'),
+              if (withdrawals.isEmpty)
+                _empty('No withdrawal requests yet.')
+              else
+                ...withdrawals.map((w) {
+                  final status = w['status']?.toString() ?? 'pending';
+                  final points = (w['points'] as num?)?.toInt() ?? 0;
+                  final upi = w['upi_id']?.toString();
+                  return _TransactionRow(
+                    icon: Icons.account_balance_wallet_outlined,
+                    title: status.toUpperCase(),
+                    subtitle: [
+                      '₹${(points / 100).toStringAsFixed(2)}',
+                      if (upi != null) upi,
+                      if (w['admin_note'] != null) w['admin_note'].toString(),
+                    ].join(' • '),
+                    amount: '$points coins',
+                    positive: status == 'approved',
+                  );
+                }),
+              _heading('Game Coins history'),
+              if (transactions.isEmpty)
+                _empty('No transactions yet.')
+              else
+                ...transactions.map((tx) {
+                  final type =
+                      tx['transaction_type']?.toString() ?? 'reward';
+                  final points = (tx['points'] as num?)?.toInt() ?? 0;
+                  final positive = type == 'reward' ||
+                      type == 'withdrawal_refund' ||
+                      type == 'daily_bonus';
+                  return _TransactionRow(
+                    icon: positive
+                        ? Icons.add_circle_outline
+                        : Icons.remove_circle_outline,
+                    title: type.replaceAll('_', ' '),
+                    subtitle: tx['description']?.toString() ?? '',
+                    amount: '${positive ? '+' : '-'} $points coins',
+                    positive: positive,
+                  );
+                }),
+              _heading('Unlock Coins earned'),
+              if (earned.isEmpty)
+                _empty('No Unlock Coins earned yet.')
+              else
+                ...earned.map((t) => CoinHistoryRow(
+                      title: (t['tx_type']?.toString() ?? '')
+                          .replaceAll('_', ' '),
+                      subtitle: t['description']?.toString() ?? '',
+                      amount: '+ ${t['coins']}',
+                      positive: true,
+                    )),
+              _heading('Unlock Coins spent'),
+              if (spent.isEmpty)
+                _empty('No Unlock Coins spent yet.')
+              else
+                ...spent.map((t) => CoinHistoryRow(
+                      title: 'game unlock',
+                      subtitle: t['description']?.toString() ?? '',
+                      amount: '- ${t['coins']}',
+                      positive: false,
+                    )),
+              const SizedBox(height: 10),
+              const Text(
+                'Unlock Coins cannot be withdrawn, transferred or converted to cash or gift cards.',
+                style: TextStyle(color: pwMuted, fontSize: 11),
+              ),
+            ],
           ],
         ),
       ),
@@ -825,63 +787,129 @@ class RedeemPage extends StatefulWidget {
 }
 
 class _RedeemPageState extends State<RedeemPage> {
-  String selectedOption = 'Gift card preview';
-  final amountController = TextEditingController(text: '50');
+  final service = PaiseWalaService.instance;
+  final upiController = TextEditingController();
+  final coinsController = TextEditingController();
+  int balance = 0;
+  bool loading = true;
+  bool submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    loadBalance();
+  }
 
   @override
   void dispose() {
-    amountController.dispose();
+    upiController.dispose();
+    coinsController.dispose();
     super.dispose();
+  }
+
+  Future<void> loadBalance() async {
+    try {
+      final wallet = await service.getWallet();
+      if (!mounted) return;
+      setState(() {
+        balance = (wallet?['points_balance'] as num?)?.toInt() ?? 0;
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => loading = false);
+      showInfo(context, friendlyError(e));
+    }
+  }
+
+  Future<void> submit() async {
+    final coins = int.tryParse(coinsController.text.trim());
+    final upi = upiController.text.trim();
+    if (coins == null || coins <= 0) {
+      showInfo(context, 'Enter a valid number of coins.');
+      return;
+    }
+    if (upi.isEmpty) {
+      showInfo(context, 'Enter your UPI ID.');
+      return;
+    }
+    setState(() => submitting = true);
+    try {
+      await service.requestWithdrawalUpi(coins, upi);
+      if (!mounted) return;
+      showInfo(context, 'Withdrawal requested. Waiting for admin approval.');
+      coinsController.clear();
+      await loadBalance();
+    } catch (e) {
+      if (!mounted) return;
+      showInfo(context, friendlyError(e));
+    }
+    if (!mounted) return;
+    setState(() => submitting = false);
   }
 
   @override
   Widget build(BuildContext context) {
+    final coins = int.tryParse(coinsController.text.trim()) ?? 0;
     return Scaffold(
-      appBar: AppBar(title: const Text('Redeem Rewards')),
+      appBar: AppBar(title: const Text('Withdraw')),
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          const Text('Choose a preview option', style: TextStyle(color: pwNavy, fontSize: 19, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 5),
-          const Text('UI prototype only. No payment or payout is created.', style: TextStyle(color: pwMuted, fontSize: 12)),
-          const SizedBox(height: 14),
-          RadioGroup<String>(
-            groupValue: selectedOption,
-            onChanged: (value) {
-              if (value != null && !value.contains('disabled')) {
-                setState(() => selectedOption = value);
-              }
-            },
-            child: Column(
-              children: ['Gift card preview', 'UPI flow preview (disabled)', 'Bank transfer preview (disabled)']
-                  .map((option) => Card(
-                        child: RadioListTile<String>(
-                          value: option,
-                          enabled: !option.contains('disabled'),
-                          title: Text(
-                            option,
-                            style: const TextStyle(
-                              color: pwNavy,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          secondary: const Icon(Icons.redeem, color: pwBlue),
-                        ),
-                      ))
-                  .toList(),
+          Card(
+            color: pwPaleBlue,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Available Game Coins',
+                      style: TextStyle(color: pwMuted)),
+                  Text(
+                    loading ? 'Loading...' : '$balance coins',
+                    style: const TextStyle(
+                      color: pwNavy,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Text(
+                    '≈ ₹${(balance / 100).toStringAsFixed(2)}  •  100 coins = ₹1',
+                    style: const TextStyle(color: pwMuted, fontSize: 12),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           TextField(
-            controller: amountController,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Sample amount', prefixText: '₹'),
+            controller: upiController,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(
+              labelText: 'UPI ID',
+              hintText: 'name@bank',
+            ),
           ),
-          const SizedBox(height: 17),
-          FilledButton(onPressed: () => showInfo(context, 'Preview only. No redemption request or payment was created.'), child: const Text('Preview redemption')),
+          const SizedBox(height: 12),
+          TextField(
+            controller: coinsController,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Game Coins to withdraw',
+              helperText: 'Min 1000 (multiples of 100)  •  ₹${(coins / 100).toStringAsFixed(2)}',
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: (submitting || loading) ? null : submit,
+            child: Text(submitting ? 'Submitting...' : 'Request withdrawal'),
+          ),
           const SizedBox(height: 10),
-          const Text('No UPI ID, bank account or card details are collected.', style: TextStyle(color: pwMuted, fontSize: 11)),
+          const Text(
+            'Coins are deducted when you request. If an admin rejects the request, they are refunded automatically. Only Game Coins can be withdrawn; Unlock Coins cannot.',
+            style: TextStyle(color: pwMuted, fontSize: 11),
+          ),
         ],
       ),
     );

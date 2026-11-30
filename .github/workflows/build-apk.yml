@@ -35,6 +35,9 @@ jobs:
             flutter create --platforms=android --org com.paisewala --project-name paise_wala .
           fi
 
+      - name: Configure AdMob and Android SDK
+        run: python3 tools/configure_android.py
+
       - name: Configure stable Android debug keystore
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.PAISE_WALA_DEBUG_KEYSTORE_BASE64 }}

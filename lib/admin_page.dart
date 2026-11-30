@@ -1,14 +1,15 @@
 import 'package:material_ui/material_ui.dart';
+import 'admin_extra.dart';
 import 'services/paise_wala_service.dart';
 
-class AdminPage extends StatefulWidget {
-  const AdminPage({super.key});
+class AdminWithdrawalsTab extends StatefulWidget {
+  const AdminWithdrawalsTab({super.key});
 
   @override
-  State<AdminPage> createState() => _AdminPageState();
+  State<AdminWithdrawalsTab> createState() => _AdminWithdrawalsTabState();
 }
 
-class _AdminPageState extends State<AdminPage> {
+class _AdminWithdrawalsTabState extends State<AdminWithdrawalsTab> {
   final service = PaiseWalaService.instance;
 
   List<Map<String, dynamic>> requests = [];
@@ -247,7 +248,7 @@ class _AdminPageState extends State<AdminPage> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                '${request['points']} points',
+                                '${request['points']} Game Coins',
                                 style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w900,
@@ -273,6 +274,16 @@ class _AdminPageState extends State<AdminPage> {
                           style: const TextStyle(fontSize: 11),
                         ),
                         const SizedBox(height: 4),
+                        if (request['upi_id'] != null) ...[
+                          SelectableText(
+                            'UPI ID: ${request['upi_id']}  (₹${((request['points'] as num?) ?? 0) / 100})',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                        ],
                         SelectableText(
                           'Request ID: $requestId',
                           style: const TextStyle(
@@ -307,6 +318,44 @@ class _AdminPageState extends State<AdminPage> {
                   ),
                 );
               }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Admin area: withdrawals (existing) + new game-coin management tabs.
+class AdminPage extends StatelessWidget {
+  const AdminPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 4,
+      child: SafeArea(
+        child: Column(
+          children: const [
+            TabBar(
+              isScrollable: true,
+              tabs: [
+                Tab(text: 'Withdrawals'),
+                Tab(text: 'Game rewards'),
+                Tab(text: 'Catalog'),
+                Tab(text: 'History'),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  AdminWithdrawalsTab(),
+                  AdminSubmissionsTab(),
+                  AdminCatalogTab(),
+                  AdminHistoryTab(),
+                ],
+              ),
+            ),
           ],
         ),
       ),

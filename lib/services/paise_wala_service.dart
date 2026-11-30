@@ -1,6 +1,12 @@
 import 'dart:math';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// Turns Supabase/Dart errors into short, readable messages.
+String friendlyError(Object e) {
+  if (e is PostgrestException) return e.message;
+  return e.toString().replaceFirst('Exception: ', '');
+}
+
 class PaiseWalaService {
   PaiseWalaService._();
 
@@ -120,6 +126,140 @@ class PaiseWalaService {
         'p_note': note,
       },
     );
+  }
+
+  // ---------- helpers ----------
+  Map<String, dynamic> _asMap(dynamic v) =>
+      Map<String, dynamic>.from((v ?? <String, dynamic>{}) as Map);
+
+  List<Map<String, dynamic>> _asList(dynamic v) => ((v ?? <dynamic>[]) as List)
+      .map((e) => Map<String, dynamic>.from(e as Map))
+      .toList();
+
+  // ---------- Unlock Coins ----------
+  Future<List<Map<String, dynamic>>> getUnlockTransactions() async {
+    final user = currentUser;
+    if (user == null) throw Exception('Please login first');
+    final data = await db
+        .from('unlock_coin_transactions')
+        .select()
+        .eq('user_id', user.id)
+        .order('created_at', ascending: false)
+        .limit(50);
+    return List<Map<String, dynamic>>.from(data);
+  }
+
+  // ---------- Daily bonus ----------
+  Future<Map<String, dynamic>> getDailyBonusStatus() async =>
+      _asMap(await db.rpc('get_daily_bonus_status'));
+
+  Future<Map<String, dynamic>> claimDailyBonus() async =>
+      _asMap(await db.rpc('claim_daily_bonus'));
+
+  // ---------- Catalog ----------
+  Future<List<Map<String, dynamic>>> getCatalog({String? search}) async =>
+      _asList(await db.rpc('get_catalog', params: {
+        'p_search': (search == null || search.trim().isEmpty) ? null : search.trim(),
+        'p_category': null,
+        'p_limit': 200,
+        'p_offset': 0,
+      }));
+
+  Future<Map<String, dynamic>> unlockGame(String gameId) async =>
+      _asMap(await db.rpc('unlock_game', params: {'p_game_id': gameId}));
+
+  // ---------- Tasks / provider activities ----------
+  Future<void> submitActivity(String taskId, String proof) async {
+    if (currentUser == null) throw Exception('Please login first');
+    await db.rpc('submit_activity',
+        params: {'p_task_id': taskId, 'p_proof': proof});
+  }
+
+  // ---------- Withdrawal (UPI) ----------
+  Future<String> requestWithdrawalUpi(int points, String upiId) async {
+    if (currentUser == null) throw Exception('Please login first');
+    final result = await db.rpc('request_withdrawal_upi', params: {
+      'p_points': points,
+      'p_upi_id': upiId,
+      'p_idempotency_key': createRequestKey(),
+    });
+    return result.toString();
+  }
+
+  // ---------- Admin ----------
+  void _requireAdmin() {
+    if (!isAdmin) throw Exception('Admin access required');
+  }
+
+  Future<List<Map<String, dynamic>>> adminListSubmissions(
+      {String? status = 'pending'}) async {
+    _requireAdmin();
+    return _asList(
+        await db.rpc('admin_list_game_submissions', params: {'p_status': status}));
+  }
+
+  Future<void> adminReviewSubmission({
+    required String submissionId,
+    required bool approve,
+    String? note,
+  }) async {
+    _requireAdmin();
+    await db.rpc('admin_review_activity_submission', params: {
+      'p_submission_id': submissionId,
+      'p_decision': approve ? 'approved' : 'rejected',
+      'p_note': note,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> adminListGames() async {
+    _requireAdmin();
+    return _asList(await db.rpc('admin_list_games'));
+  }
+
+  Future<void> adminUpsertGame({
+    String? id,
+    required String title,
+    String? description,
+    String? iconUrl,
+    String? category,
+    String? downloadUrl,
+    String? providerRef,
+    bool isActive = true,
+    bool isFree = false,
+    int sortOrder = 0,
+  }) async {
+    _requireAdmin();
+    String? n(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
+    await db.rpc('admin_upsert_game', params: {
+      'p_id': id,
+      'p_title': title,
+      'p_description': n(description),
+      'p_icon_url': n(iconUrl),
+      'p_category': n(category),
+      'p_download_url': n(downloadUrl),
+      'p_provider_ref': n(providerRef),
+      'p_is_active': isActive,
+      'p_is_free': isFree,
+      'p_sort_order': sortOrder,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> adminListCoinTransactions() async {
+    _requireAdmin();
+    return _asList(
+        await db.rpc('admin_list_coin_transactions', params: {'p_limit': 200}));
+  }
+
+  Future<List<Map<String, dynamic>>> adminListDailyClaims() async {
+    _requireAdmin();
+    return _asList(
+        await db.rpc('admin_list_daily_claims', params: {'p_limit': 200}));
+  }
+
+  Future<List<Map<String, dynamic>>> adminListAdVerifications() async {
+    _requireAdmin();
+    return _asList(
+        await db.rpc('admin_list_ad_verifications', params: {'p_limit': 200}));
   }
 
   Future<void> signOut() async {

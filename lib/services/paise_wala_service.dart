@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:android_id/android_id.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Turns Supabase/Dart errors into short, readable messages.
@@ -184,6 +185,44 @@ class PaiseWalaService {
       'p_idempotency_key': createRequestKey(),
     });
     return result.toString();
+  }
+
+  // ---------- Device lock ----------
+  Future<void> bindDevice() async {
+    final id = await const AndroidId().getId();
+    if (id == null || id.isEmpty) {
+      throw Exception('Could not read device identifier');
+    }
+    await db.rpc('bind_device', params: {'p_device_id': id});
+  }
+
+  // ---------- Referrals ----------
+  Future<Map<String, dynamic>> getReferralStats() async =>
+      _asMap(await db.rpc('get_referral_stats'));
+
+  Future<void> applyReferralCode(String code) async {
+    await db.rpc('apply_referral_code', params: {'p_code': code});
+  }
+
+  // ---------- Redemption (UPI / Google Play gift card) ----------
+  Future<String> requestRedemption({
+    required int amountRupees,
+    required String method,
+    required String destination,
+  }) async {
+    if (currentUser == null) throw Exception('Please login first');
+    final result = await db.rpc('request_redemption', params: {
+      'p_amount_rupees': amountRupees,
+      'p_method': method,
+      'p_destination': destination,
+      'p_idempotency_key': createRequestKey(),
+    });
+    return result.toString();
+  }
+
+  // ---------- Account ----------
+  Future<void> deleteMyAccount() async {
+    await db.rpc('delete_my_account');
   }
 
   // ---------- Admin ----------

@@ -274,16 +274,16 @@ class _AdminWithdrawalsTabState extends State<AdminWithdrawalsTab> {
                           style: const TextStyle(fontSize: 11),
                         ),
                         const SizedBox(height: 4),
-                        if (request['upi_id'] != null) ...[
-                          SelectableText(
-                            'UPI ID: ${request['upi_id']}  (₹${((request['points'] as num?) ?? 0) / 100})',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
+                        SelectableText(
+                          request['method'] == 'play_gift_card'
+                              ? 'GOOGLE PLAY GIFT CARD → ${request['gift_card_email']}  (₹${((request['points'] as num?) ?? 0) / 100})'
+                              : 'UPI → ${request['upi_id'] ?? '-'}  (₹${((request['points'] as num?) ?? 0) / 100})',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                           ),
-                          const SizedBox(height: 4),
-                        ],
+                        ),
+                        const SizedBox(height: 4),
                         SelectableText(
                           'Request ID: $requestId',
                           style: const TextStyle(

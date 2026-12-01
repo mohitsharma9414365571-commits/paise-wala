@@ -259,9 +259,6 @@ class AdminCatalogTab extends StatelessWidget {
       title.text, desc.text, icon.text, cat.text, url.text, prov.text,
       int.tryParse(sort.text.trim()) ?? 0,
     );
-    for (final c in [title, desc, icon, cat, url, prov, sort]) {
-      c.dispose();
-    }
     if (save != true || !context.mounted) return;
     if (values.$1.trim().isEmpty) {
       ScaffoldMessenger.of(context)

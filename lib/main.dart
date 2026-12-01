@@ -10,6 +10,9 @@ import 'package:material_ui/material_ui.dart';
 import 'pages/activity_list_page.dart';
 import 'pages/daily_bonus_page.dart';
 import 'pages/games_page.dart';
+import 'pages/profile_pages.dart';
+import 'pages/redeem_page.dart';
+import 'pages/referral_page.dart';
 import 'pages/wallet_widgets.dart';
 import 'pages/watch_ad_page.dart';
 
@@ -644,13 +647,16 @@ class _WalletPageState extends State<WalletPage> {
                 ...withdrawals.map((w) {
                   final status = w['status']?.toString() ?? 'pending';
                   final points = (w['points'] as num?)?.toInt() ?? 0;
-                  final upi = w['upi_id']?.toString();
+                  final isGift = w['method'] == 'play_gift_card';
+                  final dest =
+                      (isGift ? w['gift_card_email'] : w['upi_id'])?.toString();
                   return _TransactionRow(
                     icon: Icons.account_balance_wallet_outlined,
                     title: status.toUpperCase(),
                     subtitle: [
                       '₹${(points / 100).toStringAsFixed(2)}',
-                      if (upi != null) upi,
+                      isGift ? 'Play gift card' : 'UPI',
+                      if (dest != null) dest,
                       if (w['admin_note'] != null) w['admin_note'].toString(),
                     ].join(' • '),
                     amount: '$points coins',
@@ -737,185 +743,6 @@ class _TransactionRow extends StatelessWidget {
   }
 }
 
-class ReferralPage extends StatelessWidget {
-  const ReferralPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Refer & Earn')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const SizedBox(height: 20),
-          const Icon(Icons.card_giftcard, size: 84, color: pwBlue),
-          const SizedBox(height: 15),
-          const Text('Invite friends', textAlign: TextAlign.center, style: TextStyle(color: pwNavy, fontSize: 24, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 8),
-          const Text('Share your demo referral code. Tracking will be added with backend setup.', textAlign: TextAlign.center, style: TextStyle(color: pwMuted)),
-          const SizedBox(height: 22),
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(18),
-              child: Column(
-                children: [
-                  Text('Your demo referral code', style: TextStyle(color: pwMuted)),
-                  SizedBox(height: 8),
-                  Text('PAISE123', style: TextStyle(color: pwNavy, fontSize: 25, fontWeight: FontWeight.w900)),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 15),
-          FilledButton.icon(onPressed: () => showInfo(context, 'Invite sharing will be enabled later.'), icon: const Icon(Icons.share), label: const Text('Invite friends')),
-          const SizedBox(height: 20),
-          const Text('How it will work', style: TextStyle(color: pwNavy, fontWeight: FontWeight.w900, fontSize: 17)),
-          const ListTile(leading: CircleAvatar(backgroundColor: pwPaleBlue, child: Text('1')), title: Text('Share your referral code')),
-          const ListTile(leading: CircleAvatar(backgroundColor: pwPaleBlue, child: Text('2')), title: Text('Friend joins and completes eligible steps')),
-          const ListTile(leading: CircleAvatar(backgroundColor: pwPaleBlue, child: Text('3')), title: Text('Server verifies eligibility')),
-        ],
-      ),
-    );
-  }
-}
-
-class RedeemPage extends StatefulWidget {
-  const RedeemPage({super.key});
-
-  @override
-  State<RedeemPage> createState() => _RedeemPageState();
-}
-
-class _RedeemPageState extends State<RedeemPage> {
-  final service = PaiseWalaService.instance;
-  final upiController = TextEditingController();
-  final coinsController = TextEditingController();
-  int balance = 0;
-  bool loading = true;
-  bool submitting = false;
-
-  @override
-  void initState() {
-    super.initState();
-    loadBalance();
-  }
-
-  @override
-  void dispose() {
-    upiController.dispose();
-    coinsController.dispose();
-    super.dispose();
-  }
-
-  Future<void> loadBalance() async {
-    try {
-      final wallet = await service.getWallet();
-      if (!mounted) return;
-      setState(() {
-        balance = (wallet?['points_balance'] as num?)?.toInt() ?? 0;
-        loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => loading = false);
-      showInfo(context, friendlyError(e));
-    }
-  }
-
-  Future<void> submit() async {
-    final coins = int.tryParse(coinsController.text.trim());
-    final upi = upiController.text.trim();
-    if (coins == null || coins <= 0) {
-      showInfo(context, 'Enter a valid number of coins.');
-      return;
-    }
-    if (upi.isEmpty) {
-      showInfo(context, 'Enter your UPI ID.');
-      return;
-    }
-    setState(() => submitting = true);
-    try {
-      await service.requestWithdrawalUpi(coins, upi);
-      if (!mounted) return;
-      showInfo(context, 'Withdrawal requested. Waiting for admin approval.');
-      coinsController.clear();
-      await loadBalance();
-    } catch (e) {
-      if (!mounted) return;
-      showInfo(context, friendlyError(e));
-    }
-    if (!mounted) return;
-    setState(() => submitting = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final coins = int.tryParse(coinsController.text.trim()) ?? 0;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Withdraw')),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          Card(
-            color: pwPaleBlue,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Available Game Coins',
-                      style: TextStyle(color: pwMuted)),
-                  Text(
-                    loading ? 'Loading...' : '$balance coins',
-                    style: const TextStyle(
-                      color: pwNavy,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  Text(
-                    '≈ ₹${(balance / 100).toStringAsFixed(2)}  •  100 coins = ₹1',
-                    style: const TextStyle(color: pwMuted, fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: upiController,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(
-              labelText: 'UPI ID',
-              hintText: 'name@bank',
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: coinsController,
-            keyboardType: TextInputType.number,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: 'Game Coins to withdraw',
-              helperText: 'Min 1000 (multiples of 100)  •  ₹${(coins / 100).toStringAsFixed(2)}',
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: (submitting || loading) ? null : submit,
-            child: Text(submitting ? 'Submitting...' : 'Request withdrawal'),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'Coins are deducted when you request. If an admin rejects the request, they are refunded automatically. Only Game Coins can be withdrawn; Unlock Coins cannot.',
-            style: TextStyle(color: pwMuted, fontSize: 11),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
@@ -947,6 +774,23 @@ class _ProfilePageState extends State<ProfilePage> {
       profileFuture = service.getProfile();
     });
     await profileFuture;
+  }
+
+  Widget pageFor(String label) {
+    switch (label) {
+      case 'Reward history':
+        return const RewardHistoryPage();
+      case 'Redemption history':
+        return const RedemptionHistoryPage();
+      case 'Help & Support':
+        return const HelpSupportPage();
+      case 'About Paise Wala':
+        return const AboutPage();
+      case 'Settings':
+        return const SettingsPage();
+      default:
+        return const ReferralPage();
+    }
   }
 
   Future<void> logout() async {
@@ -1023,21 +867,12 @@ class _ProfilePageState extends State<ProfilePage> {
                     leading: Icon(row.$2, color: pwBlue),
                     title: Text(row.$1),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      if (row.$1 == 'Refer & Earn') {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => const ReferralPage(),
-                          ),
-                        );
-                      } else {
-                        showInfo(
-                          context,
-                          '${row.$1} will be connected in the next step.',
-                        );
-                      }
-                    },
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => pageFor(row.$1),
+                      ),
+                    ),
                   ),
                 ),
               )),
@@ -1063,14 +898,25 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   late Session? session;
   late final StreamSubscription<AuthState> authSubscription;
+  Future<void>? bindFuture;
+  String? blockMessage;
 
   @override
   void initState() {
     super.initState();
     final auth = Supabase.instance.client.auth;
     session = auth.currentSession;
+    if (session != null) bindFuture = bindCurrentDevice();
     authSubscription = auth.onAuthStateChange.listen((data) {
-      if (mounted) setState(() => session = data.session);
+      if (!mounted) return;
+      setState(() {
+        session = data.session;
+        if (data.session == null) {
+          bindFuture = null;
+        } else {
+          bindFuture ??= bindCurrentDevice();
+        }
+      });
     });
   }
 
@@ -1080,19 +926,80 @@ class _AuthGateState extends State<AuthGate> {
     super.dispose();
   }
 
+  /// One device = one Gmail. The server rejects a second account.
+  Future<void> bindCurrentDevice() async {
+    try {
+      await PaiseWalaService.instance.bindDevice();
+      blockMessage = null;
+    } on PostgrestException catch (e) {
+      if (e.message.contains('Only one Gmail')) {
+        blockMessage =
+            'Only one Gmail account is allowed per device. This device is already linked to another account.';
+        try {
+          await Supabase.instance.client.auth.signOut();
+        } catch (_) {
+          // Session is cleared locally by the auth listener anyway.
+        }
+        return;
+      }
+      rethrow;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (session == null) return const GoogleLoginPage();
-    return MainShell(
-      isAdmin: Supabase.instance.client.auth.currentUser
-              ?.appMetadata['role'] ==
-          'admin',
+    if (session == null) return GoogleLoginPage(notice: blockMessage);
+
+    return FutureBuilder<void>(
+      future: bindFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Could not verify your device.\n${friendlyError(snapshot.error!)}',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 14),
+                    FilledButton(
+                      onPressed: () =>
+                          setState(() => bindFuture = bindCurrentDevice()),
+                      child: const Text('Retry'),
+                    ),
+                    TextButton(
+                      onPressed: () => Supabase.instance.client.auth.signOut(),
+                      child: const Text('Sign out'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        return MainShell(
+          isAdmin: Supabase.instance.client.auth.currentUser
+                  ?.appMetadata['role'] ==
+              'admin',
+        );
+      },
     );
   }
 }
 
 class GoogleLoginPage extends StatefulWidget {
-  const GoogleLoginPage({super.key});
+  const GoogleLoginPage({super.key, this.notice});
+
+  final String? notice;
 
   @override
   State<GoogleLoginPage> createState() => _GoogleLoginPageState();
@@ -1182,7 +1089,22 @@ class _GoogleLoginPageState extends State<GoogleLoginPage> {
                   'Earn rewards. Redeem securely.',
                   style: TextStyle(color: pwMuted, fontSize: 15),
                 ),
-                const SizedBox(height: 65),
+                if (widget.notice != null) ...[
+                  const SizedBox(height: 28),
+                  Card(
+                    color: const Color(0xFFFFEBEE),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Text(
+                        widget.notice!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Color(0xFFB71C1C)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                ] else
+                  const SizedBox(height: 65),
                 SizedBox(
                   width: double.infinity,
                   height: 58,

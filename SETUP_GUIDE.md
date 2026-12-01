@@ -31,3 +31,15 @@ credited end-to-end with the real unit (add your phone as an AdMob test device).
 - SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY : injected into Edge Functions automatically
 - ADMOB_AD_UNIT_ID, PROVIDER_SECRETS      : you set with `supabase secrets set`
 - PAISE_WALA_DEBUG_KEYSTORE_BASE64        : existing GitHub secret
+
+## Update 2: device lock, referrals, redemption slabs, profile pages
+1. Supabase SQL Editor -> run `supabase/migrations/002_device_referral_redemption.sql`
+   (after 001). It also closes the old request_withdrawal RPCs so the
+   1-redemption-per-day rule and fixed slabs cannot be bypassed.
+2. Push the Flutter code; GitHub Actions builds the APK.
+3. Install, log in once (this binds the device), then test.
+
+Tunable values (inside the SQL functions): referral reward 200 coins and 3 daily-bonus
+days; slabs Rs 10..100 (step 10), 200, 500, 1000; 1 redemption per IST day
+(rejected requests do not count). Support email: `kSupportEmail` in
+`lib/pages/profile_pages.dart`.

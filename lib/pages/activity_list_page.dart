@@ -68,7 +68,6 @@ class _ActivityListPageState extends State<ActivityListPage> {
         ],
       ),
     );
-    controller.dispose();
     if (proof == null || !mounted) return;
     try {
       await service.submitActivity(task['id'].toString(), proof);

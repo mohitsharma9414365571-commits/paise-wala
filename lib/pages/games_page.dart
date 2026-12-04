@@ -153,9 +153,9 @@ class _GamesPageState extends State<GamesPage> {
                 ),
               ),
             ),
-            Card(
+            const Card(
               color: pwPaleBlue,
-              child: const ListTile(
+              child: ListTile(
                 leading: Icon(Icons.local_offer_outlined, color: pwBlue),
                 title: Text('Offers & Surveys',
                     style: TextStyle(color: pwNavy, fontWeight: FontWeight.w800)),

@@ -88,6 +88,18 @@ class _RedeemPageState extends State<RedeemPage> {
       showInfo(context, isUpi ? 'Enter your UPI ID.' : 'Enter your email.');
       return;
     }
+    if (isUpi &&
+        (destination.length < 5 ||
+            destination.length > 100 ||
+            !RegExp(r'^[A-Za-z0-9._-]+@[A-Za-z]+$').hasMatch(destination))) {
+      showInfo(context, 'Enter a valid UPI ID, for example name@okaxis.');
+      return;
+    }
+    if (!isUpi &&
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(destination)) {
+      showInfo(context, 'Enter a valid email address.');
+      return;
+    }
 
     setState(() => submitting = true);
     try {

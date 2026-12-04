@@ -153,6 +153,19 @@ class _GamesPageState extends State<GamesPage> {
                 ),
               ),
             ),
+            Card(
+              color: pwPaleBlue,
+              child: const ListTile(
+                leading: Icon(Icons.local_offer_outlined, color: pwBlue),
+                title: Text('Offers & Surveys',
+                    style: TextStyle(color: pwNavy, fontWeight: FontWeight.w800)),
+                subtitle: Text(
+                  'AYET placement is under review. Offers will appear here after approval and secure API setup.',
+                  style: TextStyle(color: pwMuted, fontSize: 12),
+                ),
+                trailing: Chip(label: Text('Coming soon')),
+              ),
+            ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => Navigator.push(

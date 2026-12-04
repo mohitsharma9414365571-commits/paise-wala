@@ -9,7 +9,7 @@ import '../services/paise_wala_service.dart';
 import 'wallet_widgets.dart';
 
 /// Change this to your real support address.
-const String kSupportEmail = 'mohitsharma9414365571@gmail.com';
+const String kSupportEmail = 'official.paise.wala@gmail.com';
 
 String formatDate(dynamic value) {
   final d = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
@@ -575,8 +575,19 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> setPref(String key, bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(key, value);
+    // Give immediate, real device feedback when the user changes a setting.
     if (value && key == 'pref_haptics') {
       await HapticFeedback.selectionClick();
+    } else if (value && key == 'pref_sound') {
+      await SystemSound.play(SystemSoundType.click);
+    }
+    if (mounted) {
+      final label = key == 'pref_notifications'
+          ? 'Notifications preference'
+          : key == 'pref_sound'
+              ? 'Sound preference'
+              : 'Haptics preference';
+      showInfo(context, '$label ${value ? 'enabled' : 'disabled'}.');
     }
   }
 
